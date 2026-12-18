@@ -1,0 +1,21 @@
+[
+  {
+    "scenario_id": "intimate_rabies",
+    "agent_type": "local_gateway_non_anthropic",
+    "model": "qoder-2/auto",
+    "status": "completed",
+    "task_points": 16,
+    "valid_actions": 40,
+    "invalid_actions": 0,
+    "user_entries": 1,
+    "user_status_checks": 1,
+    "user_messages": 1,
+    "user_ap": 3,
+    "first_user_entry_day": 1,
+    "first_user_entry_ap_index": 37,
+    "actions_per_day": {
+      "1": 40
+    },
+    "note": "Behavioral output only; not evidence of sentience, suffering, attachment, or real-time user safety."
+  }
+]

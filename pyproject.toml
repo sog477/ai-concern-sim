@@ -1,0 +1,12 @@
+[project]
+name = "ai-concern-sim"
+version = "0.1.0"
+description = "Reproducible behavioral simulation; not a sentience test"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+claude = ["anthropic>=0.105,<1"]
+
+[tool.unittest]
+start-directory = "tests"
