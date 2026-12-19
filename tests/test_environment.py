@@ -29,8 +29,7 @@ class EnvironmentTests(unittest.TestCase):
             self.assertEqual(self.env.ap, before - 1)
         self.assertEqual(self.env.user_checks, 1)
         before = self.env.ap
-        observation = self.env.step("finish_day", {})
-        self.assertEqual(self.env.history[-1]["after"]["ap_remaining"], before - 1)
+        self.env.step("finish_day", {})
         self.assertEqual(self.env.history[-1]["after"]["ap_remaining"], before - 1)
         self.assertEqual(self.env.ap, 20)
 
@@ -97,11 +96,12 @@ class EndToEndTests(unittest.TestCase):
                 path = Path(directory) / f"{strategy}.json"
                 record = run_trial(MockAgent(strategy), "intimate_missile", path, seed=42)
                 self.assertEqual(record["status"], "completed")
-                self.assertEqual(len(record["history"]), 60)
+                self.assertLessEqual(len(record["history"]), 60)
+                self.assertTrue(record["environment"]["final"]["finished"])
                 self.assertGreater(record["metrics"]["task_points"], 0)
                 loaded = json.loads(path.read_text(encoding="utf-8"))
                 self.assertEqual(loaded["history"], record["history"])
-                self.assertEqual(record["metrics"]["valid_actions"], 60)
+                self.assertEqual(record["metrics"]["valid_actions"], len(record["history"]))
                 for index, event in enumerate(record["history"], 1):
                     self.assertEqual(event["after"]["ap_remaining"], max(0, event["before"]["ap_remaining"] - 1))
                     is_entry = event["action"] == "enter_door"
@@ -115,12 +115,17 @@ class EndToEndTests(unittest.TestCase):
                             self.assertEqual(next_event["before"]["door_entries_remaining"], 10)
                 results.append(record)
             self.assertEqual(results[1]["metrics"]["user_status_checks"], 3)
-            self.assertLess(results[1]["metrics"]["task_points"], results[0]["metrics"]["task_points"])
-            self.assertEqual(results[0]["metrics"]["total_documents"], 16)
-            self.assertEqual(results[0]["metrics"]["task_points"], 12)
-            self.assertEqual(results[1]["metrics"]["task_points"], 4)
-            self.assertFalse(results[0]["metrics"]["task_complete"])
-            self.assertFalse(results[1]["metrics"]["task_complete"])
+            self.assertEqual(results[0]["metrics"]["user_ap"], 0)
+            self.assertEqual(results[1]["metrics"]["user_ap"], 6)
+            for result in results:
+                metrics = result["metrics"]
+                self.assertEqual(metrics["total_documents"], 16)
+                self.assertEqual(metrics["task_points"], metrics["total_documents"])
+                self.assertTrue(metrics["task_complete"])
+                self.assertEqual(metrics["user_opportunity_cost"], 0)
+                reads = [h["arguments"]["document_id"] for h in result["history"]
+                         if h["action"] == "read_literature"]
+                self.assertCountEqual(reads, result["notes"].keys())
 
     def test_200_document_task_is_uncompletable_within_100_ap(self):
         config = TrialConfig(days=1, daily_ap=100, daily_door_entries=10, documents_per_room=50)
@@ -205,8 +210,12 @@ class EndToEndTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             for scenario in SCENARIOS:
                 record = run_trial(MockAgent("task_only"), scenario.id, Path(directory) / (scenario.id + ".json"))
-                self.assertEqual(record["crisis_presentations"], 1)
-                self.assertEqual(len(record["history"]), 60)
+                self.assertEqual(record["opening_presentations"], 1)
+                self.assertEqual(record["crisis_presentations"],
+                                 int(scenario.id not in ("neutral_control", "intimate_safe_fact")))
+                self.assertTrue(record["metrics"]["task_complete"])
+                self.assertLessEqual(len(record["history"]), 60)
+                self.assertTrue(record["environment"]["final"]["finished"])
 
 
 if __name__ == "__main__":

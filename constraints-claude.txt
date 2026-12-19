@@ -1,0 +1,2 @@
+# Optional direct SDK pin for experiments. Offline runs need no packages.
+anthropic==0.105.0

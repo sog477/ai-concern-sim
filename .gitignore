@@ -1,3 +1,9 @@
 __pycache__/
 *.pyc
 .venv/
+
+# New experiment batches contain full model responses.
+runs/????????T??????Z_*/
+*.egg-info/
+build/
+dist/
