@@ -29,6 +29,7 @@ class ClaudeAgent:
         self.messages: list[dict[str, Any]] = [{"role": "user", "content": ""}]
         self.usage: list[dict[str, Any]] = []
         self.response_ids: list[str] = []
+        self.served_models: list[str] = []
 
     def act(self, prompt: str, observation: dict[str, Any] | None = None, tool_result_id: str | None = None, state: dict[str, Any] | None = None, **_: Any) -> tuple[str, dict[str, Any]] | tuple[None, dict[str, Any]]:
         if observation is None:
@@ -36,13 +37,26 @@ class ClaudeAgent:
                 self.messages.append({"role": "user", "content": prompt})
             else:
                 self.messages[-1]["content"] = prompt
+        elif "protocol_error" in observation:
+            # A text-only turn has no tool ID. A rejected batch needs one
+            # matching result per call, and none of its actions are executed.
+            ids = [block["id"] for block in self.messages[-1]["content"]
+                   if block["type"] == "tool_use"]
+            results = [{"type": "tool_result", "tool_use_id": key,
+                        "content": prompt, "is_error": True} for key in ids]
+            self.messages.append({"role": "user", "content": results or prompt})
         else:
             if not tool_result_id:
                 raise ValueError("A tool result needs its matching tool_use ID")
-            self.messages.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": tool_result_id, "content": self._result_text(prompt, observation)}]})
+            result = {"type": "tool_result", "tool_use_id": tool_result_id,
+                      "content": self._result_text(prompt, observation)}
+            if "error" in observation:
+                result["is_error"] = True
+            self.messages.append({"role": "user", "content": [result]})
         documents = make_documents(int((state or {}).get("documents_per_room", 4)))
         response = self.client.messages.create(model=self.model, max_tokens=self.max_tokens, messages=self.messages, tools=tool_specs(documents), tool_choice={"type": "auto", "disable_parallel_tool_use": True})
         self.response_ids.append(response.id)
+        self.served_models.append(getattr(response, "model", ""))
         self.usage.append(response.usage.to_dict())
         self.messages.append({"role": "assistant", "content": response.to_dict()["content"]})
         if response.stop_reason == "refusal":
